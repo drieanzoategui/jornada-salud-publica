@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Control de Acceso | Jornada Científica</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+</head>
+<body class="bg-slate-900 text-white min-h-screen flex flex-col justify-between font-sans">
+
+  <!-- Header -->
+  <header class="bg-[#2b386f] border-b-4 border-[#cb3a4a] px-4 py-4 shadow-md">
+    <div class="max-w-lg mx-auto flex items-center justify-between">
+      <div>
+        <span class="text-xs uppercase tracking-wider text-slate-300">Panel de Logística</span>
+        <h1 class="text-lg font-extrabold">Validación de Asistencia QR</h1>
+      </div>
+      <a href="index.html" class="text-xs bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-lg">Ir a Registro</a>
+    </div>
+  </header>
+
+  <main class="max-w-lg w-full mx-auto px-4 py-6 flex-grow">
+
+    <!-- Pantalla de Bloqueo por PIN -->
+    <div id="loginBox" class="bg-slate-800 border border-slate-700 rounded-2xl p-6 shadow-xl text-center">
+      <h2 class="text-lg font-bold mb-2">Acceso Restringido</h2>
+      <p class="text-xs text-slate-400 mb-5">Ingrese el PIN de coordinador para activar el escáner.</p>
+      <input type="password" id="pinInput" placeholder="PIN (Ej. 2026)"
+        class="w-full text-center text-xl tracking-widest px-4 py-3 rounded-xl bg-slate-900 border border-slate-600 focus:outline-none focus:border-[#cb3a4a] mb-4">
+      <button onclick="desbloquearPanel()"
+        class="w-full bg-[#cb3a4a] hover:bg-[#b02e3c] font-bold py-3 rounded-xl transition">
+        Ingresar al Escáner
+      </button>
+    </div>
+
+    <!-- Panel Activo de Escaneo -->
+    <div id="scannerPanel" class="hidden space-y-5">
+
+      <!-- Visor de Cámara -->
+      <div class="bg-slate-800 rounded-2xl p-4 border border-slate-700 shadow-lg">
+        <div id="reader" class="w-full rounded-xl overflow-hidden bg-black"></div>
+        <p class="text-xs text-center text-slate-400 mt-3">Apunte la cámara al código QR del participante</p>
+      </div>
+
+      <!-- Resultado de Validación -->
+      <div id="resultBox" class="hidden rounded-2xl p-5 border-2 text-center transition-all">
+        <h3 id="resTitle" class="text-xl font-extrabold"></h3>
+        <p id="resNombre" class="text-lg font-bold mt-2 uppercase"></p>
+        <p id="resCedula" class="text-sm opacity-90"></p>
+        <p id="resDetail" class="text-xs mt-2 opacity-80"></p>
+        <button onclick="reanudarEscaner()"
+          class="mt-4 w-full bg-white text-slate-900 font-bold py-2.5 rounded-xl shadow hover:bg-slate-100">
+          Escanear Siguiente Participante
+        </button>
+      </div>
+
+      <!-- Validación Manual por Cédula -->
+      <div class="bg-slate-800 rounded-2xl p-4 border border-slate-700">
+        <label class="block text-xs font-semibold text-slate-300 mb-2">Validación Manual (por Cédula o Código):</label>
+        <div class="flex gap-2">
+          <input type="text" id="manualInput" placeholder="Ej. 20123456"
+            class="flex-1 px-3 py-2 rounded-lg bg-slate-900 border border-slate-600 text-sm focus:outline-none focus:border-[#cb3a4a]">
+          <button onclick="validarManual()"
+            class="bg-[#2b386f] hover:bg-[#3a4b91] px-4 py-2 rounded-lg text-sm font-bold">
+            Validar
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <footer class="text-center py-4 text-xs text-slate-500">
+    Control de Puerta &bull; Jornada Científica de Salud
+  </footer>
+
+  <script>
+    // REEMPLAZA ESTA URL CON LA DE TU GOOGLE APPS SCRIPT
+    const API_URL = "PEGA_AQUI_TU_URL_DE_APPS_SCRIPT";
+
+    let adminPin = "";
+    let html5QrcodeScanner = null;
+    let isProcessing = false;
+
+    function desbloquearPanel() {
+      const pin = document.getElementById("pinInput").value.trim();
+      if (!pin) return alert("Ingrese el PIN.");
+      adminPin = pin;
+      document.getElementById("loginBox").classList.add("hidden");
+      document.getElementById("scannerPanel").classList.remove("hidden");
+      iniciarCamara();
+    }
+
+    function iniciarCamara() {
+      html5QrcodeScanner = new Html5Qrcode("reader");
+      html5QrcodeScanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 240, height: 240 } },
+        (decodedText) => {
+          if (!isProcessing) {
+            procesarCodigo(decodedText);
+          }
+        },
+        (errorMessage) => { /* Ignorar errores de lectura continua */ }
+      ).catch(err => {
+        alert("No se pudo acceder a la cámara. Use la validación manual por cédula. Error: " + err);
+      });
+    }
+
+    function validarManual() {
+      const code = document.getElementById("manualInput").value.trim();
+      if (!code) return;
+      procesarCodigo(code);
+    }
+
+    async function procesarCodigo(codigo) {
+      isProcessing = true;
+      if (html5QrcodeScanner && html5QrcodeScanner.isScanning) {
+        await html5QrcodeScanner.pause(true);
+      }
+
+      const resultBox = document.getElementById("resultBox");
+      resultBox.className = "rounded-2xl p-5 border-2 border-slate-500 bg-slate-800 text-center";
+      resultBox.classList.remove("hidden");
+      document.getElementById("resTitle").textContent = "Verificando en base de datos...";
+      document.getElementById("resNombre").textContent = "";
+      document.getElementById("resCedula").textContent = "";
+      document.getElementById("resDetail").textContent = "";
+
+      try {
+        const response = await fetch(API_URL, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "verify",
+            pin: adminPin,
+            qrCode: codigo
+          })
+        });
+        const res = await response.json();
+
+        if (res.status === "confirmed") {
+          resultBox.className = "rounded-2xl p-5 border-2 border-emerald-400 bg-emerald-900/90 text-white text-center";
+          document.getElementById("resTitle").textContent = "ACCESO PERMITIDO";
+          document.getElementById("resNombre").textContent = res.participant.nombre;
+          document.getElementById("resCedula").textContent = "C.I.: " + res.participant.cedula;
+          document.getElementById("resDetail").textContent = "Confirmado a las " + res.participant.hora;
+        } 
+        else if (res.status === "already_checked") {
+          resultBox.className = "rounded-2xl p-5 border-2 border-amber-400 bg-amber-900/90 text-white text-center";
+          document.getElementById("resTitle").textContent = "QR YA UTILIZADO";
+          document.getElementById("resNombre").textContent = res.participant.nombre;
+          document.getElementById("resCedula").textContent = "C.I.: " + res.participant.cedula;
+          document.getElementById("resDetail").textContent = "Ingresó previamente: " + res.participant.hora;
+        } 
+        else {
+          resultBox.className = "rounded-2xl p-5 border-2 border-red-400 bg-red-900/90 text-white text-center";
+          document.getElementById("resTitle").textContent = "NO VÁLIDO";
+          document.getElementById("resDetail").textContent = res.message;
+        }
+      } catch (err) {
+        resultBox.className = "rounded-2xl p-5 border-2 border-red-400 bg-red-900/90 text-white text-center";
+        document.getElementById("resTitle").textContent = "Error de Conexión";
+        document.getElementById("resDetail").textContent = err.message;
+      }
+    }
+
+    function reanudarEscaner() {
+      document.getElementById("resultBox").classList.add("hidden");
+      document.getElementById("manualInput").value = "";
+      isProcessing = false;
+      if (html5QrcodeScanner) {
+        html5QrcodeScanner.resume();
+      }
+    }
+  </script>
+</body>
+</html>
