@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Registro | Jornada Científica de Salud</title>
+  <title>Registro | I Jornada Científica de Salud Pública</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -17,6 +17,13 @@
       font-family: 'Montserrat', sans-serif;
       background: radial-gradient(circle at top center, #0e4bb5 0%, #072966 55%, #04173d 100%);
       min-height: 100vh;
+    }
+    .gold-pill {
+      background: linear-gradient(90deg, #f7c325 0%, #e8a80c 100%);
+    }
+    .title-outline {
+      border: 2px solid #f5b81c;
+      background-color: rgba(5, 30, 74, 0.85);
     }
     .bg-primary { background-color: var(--primary); }
     .text-primary { color: var(--primary); }
@@ -33,10 +40,35 @@
     <!-- Banner / Cintillo Corporativo Autoajustable -->
     <div class="mb-6 rounded-2xl overflow-hidden shadow-lg bg-white border border-white/20">
       <img src="img/banner-jornada.jpg" alt="Banner Jornada" class="w-full h-auto object-contain block" onerror="this.style.display='none'">
-      <div class="p-4 text-center bg-[#2b386f] text-white">
-        <p class="text-sm opacity-95">Complete sus datos para generar su pase digital de acceso con código QR.</p>
-      </div>
     </div>
+
+    <!-- Identificación de la Jornada y Lugar -->
+    <section class="text-center text-white mb-6">
+      <p class="text-sm sm:text-base italic font-semibold text-blue-100 mb-2">
+        I Jornada Científica de
+      </p>
+      <div class="title-outline inline-block px-6 py-2.5 rounded-2xl shadow-lg mb-3">
+        <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
+          Salud Pública
+        </h1>
+      </div>
+      <div>
+        <div class="gold-pill text-blue-950 font-extrabold text-xs sm:text-sm px-5 py-1.5 rounded-full inline-block shadow-md mb-2">
+          Dr. Roberto Rojas y Dra. Jeanette Rosales
+        </div>
+      </div>
+      <p class="text-xs sm:text-sm text-amber-200 font-medium italic">
+        "Compromiso, vocación y prevención que transforma"
+      </p>
+
+      <div class="mt-4 inline-flex flex-wrap items-center justify-center gap-2 sm:gap-3 bg-blue-950/65 border border-blue-400/30 rounded-xl px-4 py-2.5 text-xs sm:text-sm">
+        <span class="font-bold text-amber-400">📅 07 Diciembre 2026</span>
+        <span class="text-blue-300">|</span>
+        <span class="font-semibold text-white">🕗 8:00 A.M.</span>
+        <span class="text-blue-300">|</span>
+        <span class="font-semibold text-white">📍 Salón Cayaurima, Hotel Paradise - PLC</span>
+      </div>
+    </section>
 
     <!-- Tarjeta de Formulario -->
     <div id="formCard" class="bg-white rounded-2xl shadow-xl p-6 sm:p-8 border border-slate-200">
@@ -83,7 +115,7 @@
       <div id="ticketToDownload" class="bg-white rounded-2xl shadow-xl overflow-hidden border-2 border-[#2b386f]">
         <div class="bg-[#2b386f] text-white p-5 text-center border-b-4 border-[#cb3a4a]">
           <p class="text-xs uppercase tracking-widest text-slate-200">Pase de Acceso Digital</p>
-          <h3 class="text-xl font-extrabold mt-1">Jornada Científica de Salud</h3>
+          <h3 class="text-xl font-extrabold mt-1">I Jornada Científica de Salud Pública</h3>
         </div>
 
         <div class="p-6 flex flex-col items-center text-center">
