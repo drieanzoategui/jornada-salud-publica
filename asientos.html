@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.0, user-scalable=yes" />
+  <title>Simulador de Plano de Asientos (600 Puestos · Vertical 1200×2000)</title>
+  <style>
+    :root {
+      --bg-app: #f3f5f9;
+      --bg-card: #ffffff;
+      --text-main: #1e293b;
+      --text-muted: #64748b;
+      --border: #cbd5e1;
+      --primary: #2b386f;
+      --accent: #cb3a4a;
+
+      /* Colores de Categorías */
+      --c-saludanz: #dc2626;
+      --c-saludpub: #2563eb;
+      --c-gob:      #16a34a;
+      --c-asic:     #eab308;
+      --c-hosp:     #c084fc;
+      --c-clinicas: #f97316;
+      --c-drie:     #6b21a8;
+      --c-ponentes: #111827;
+      --c-invitados:#ec4899;
+      --c-libre:    #e2e8f0;
+
+      /* Cálculo responsivo con margen lateral asegurado */
+      --seat-w: clamp(22px, calc((100vw - 144px) / 20), 42px);
+      --seat-h: clamp(20px, calc(((100vw - 144px) / 20) * 0.72), 30px);
+      --seat-gap: 2px;
+      --aisle-w: clamp(18px, 2.2vw, 30px);
+      --row-lbl-w: clamp(16px, 1.8vw, 22px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 12px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-mode {
+      background: #f59e0b;
+      color: #1e293b;
+      border: 2px solid #fff;
+    }
+
+    .btn-mode.active {
+      background: #10b981;
+      color: #fff;
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
+    }
+
+    .btn-danger {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .controls-panel {
+      background: var(--bg-card);
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* 2 filas de 5 colores */
+    .palette {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .color-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 2px solid var(--border);
+      background: #fff;
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 600;
+      user-select: none;
+      min-width: 0;
+    }
+
+    .color-chip-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .color-chip-label {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .color-chip.selected {
+      border-color: var(--primary);
+      background: #eff6ff;
+      box-shadow: 0 0 0 2px rgba(43, 56, 111, 0.25);
+    }
+
+    .swatch {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      border: 1px solid rgba(0,0,0,0.25);
+      flex-shrink: 0;
+    }
+
+    .badge-count {
+      background: #f1f5f9;
+      color: var(--text-main);
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .summary-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      padding-top: 6px;
+      border-top: 1px dashed var(--border);
+    }
+
+    .summary-stats strong {
+      color: var(--text-main);
+    }
+
+    .auditorium-wrapper {
+      flex: 1;
+      width: 100%;
+      padding: 14px 28px 30px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .auditorium-wrapper.paint-lock {
+      touch-action: none;
+    }
+
+    .stage-container {
+      width: 100%;
+      max-width: 1120px;
+      background: #1e293b;
+      color: #fff;
+      border-radius: 14px;
+      padding: 14px 18px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.12);
+    }
+
+    .screen-box {
+      width: 72%;
+      max-width: 640px;
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      color: #fff;
+      text-align: center;
+      padding: 9px 12px;
+      border-radius: 6px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      font-size: 0.9rem;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.4);
+      border: 2px solid #bae6fd;
+    }
+
+    .stage-floor {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255,255,255,0.15);
+      font-size: 0.78rem;
+      color: #cbd5e1;
+    }
+
+    .podium-box {
+      background: #f59e0b;
+      color: #1e293b;
+      font-weight: 800;
+      padding: 6px 16px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      letter-spacing: 1px;
+    }
+
+    .seating-area {
+      width: 100%;
+      max-width: 1120px;
+      display: flex;
+      justify-content: center;
+      gap: clamp(6px, 0.9vw, 14px);
+      align-items: flex-start;
+      background: #fff;
+      padding: 14px 18px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+    }
+
+    .wing {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 0 0 auto;
+    }
+
+    .wing-left {
+      padding-left: 8px;
+    }
+
+    .wing-right {
+      padding-right: 8px;
+    }
+
+    .wing-title {
+      text-align: center;
+      font-weight: 800;
+      font-size: clamp(0.72rem, 1vw, 0.9rem);
+      color: var(--primary);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+    }
+
+    .seat-row {
+      display: flex;
+      align-items: center;
+      gap: var(--seat-gap);
+    }
+
+    .row-label {
+      width: var(--row-lbl-w);
+      font-size: clamp(0.55rem, 0.65vw, 0.68rem);
+      font-weight: 700;
+      color: var(--text-muted);
+      text-align: center;
+      user-select: none;
+      flex-shrink: 0;
+    }
+
+    .aisle {
+      width: var(--aisle-w);
+      align-self: stretch;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: repeating-linear-gradient(
+        0deg,
+        #f8fafc,
+        #f8fafc 12px,
+        #e2e8f0 12px,
+        #e2e8f0 24px
+      );
+      border-radius: 6px;
+      border: 1px dashed #cbd5e1;
+      flex-shrink: 0;
+    }
+
+    .aisle span {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      font-size: clamp(0.58rem, 0.72vw, 0.74rem);
+      font-weight: 800;
+      letter-spacing: 2px;
+      color: #94a3b8;
+      user-select: none;
+    }
+
+    .seat {
+      width: var(--seat-w);
+      height: var(--seat-h);
+      border-radius: 5px 5px 2px 2px;
+      border: 1px solid #94a3b8;
+      background-color: var(--c-libre);
+      color: #334155;
+      font-size: clamp(0.42rem, 0.52vw, 0.58rem);
+      font-weight: 700;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      letter-spacing: -0.3px;
+    }
+
+    .seat[data-cat="saludanz"] { background-color: var(--c-saludanz); color: #fff; border-color: #991b1b; }
+    .seat[data-cat="saludpub"] { background-color: var(--c-saludpub); color: #fff; border-color: #1e40af; }
+    .seat[data-cat="gob"]      { background-color: var(--c-gob);      color: #fff; border-color: #166534; }
+    .seat[data-cat="asic"]     { background-color: var(--c-asic);     color: #1e293b; border-color: #a16207; }
+    .seat[data-cat="hosp"]     { background-color: var(--c-hosp);     color: #1e293b; border-color: #7e22ce; }
+    .seat[data-cat="clinicas"] { background-color: var(--c-clinicas); color: #fff; border-color: #9a3412; }
+    .seat[data-cat="drie"]     { background-color: var(--c-drie);     color: #fff; border-color: #3b0764; }
+    .seat[data-cat="ponentes"] { background-color: var(--c-ponentes); color: #fff; border-color: #030712; }
+    .seat[data-cat="invitados"]{ background-color: var(--c-invitados);color: #fff; border-color: #9d174d; }
+
+    @media print {
+      header, .controls-panel .summary-bar button {
+        display: none !important;
+      }
+      body { background: #fff; }
+      .auditorium-wrapper { padding: 0; }
+      .seating-area { box-shadow: none; border: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Simulador de Asientos (600 Puestos · Vertical 1200×2000)</h1>
+    <div class="header-actions">
+      <button id="toggleDragBtn" type="button" class="btn btn-mode active">
+        🖌️ Modo Deslizar: ACTIVADO
+      </button>
+      <button id="exportCsvBtn" type="button" class="btn btn-secondary">📊 Exportar CSV</button>
+      <button id="printBtn" type="button" class="btn btn-secondary">🖨️ Imprimir / PDF</button>
+      <button id="resetBtn" type="button" class="btn btn-danger">🗑️ Limpiar Todo</button>
+    </div>
+  </header>
+
+  <section class="controls-panel">
+    <div class="palette" id="paletteContainer"></div>
+
+    <div class="summary-bar">
+      <div class="summary-stats">
+        Total Capacidad: <strong>600</strong> |
+        Asignados: <strong id="totalAssigned">0</strong> |
+        Sin asignar: <strong id="totalFree">600</strong>
+      </div>
+      <div>
+        <small>💡 Toca un asiento o desliza el dedo sobre varios para asignar el color seleccionado.</small>
+      </div>
+    </div>
+  </section>
+
+  <main class="auditorium-wrapper paint-lock" id="auditoriumWrapper">
+    <div class="stage-container">
+      <div class="screen-box">PANTALLA DE PROYECCIÓN</div>
+      <div class="stage-floor">
+        <span>FRENTE ALA IZQUIERDA</span>
+        <div class="podium-box">🎙️ PÓDIUM</div>
+        <span>FRENTE ALA DERECHA</span>
+      </div>
+    </div>
+
+    <div class="seating-area" id="seatingArea">
+      <div class="wing wing-left" id="leftWing">
+        <div class="wing-title">Ala Izquierda (300)</div>
+      </div>
+
+      <div class="aisle">
+        <span>PASILLO CENTRAL</span>
+      </div>
+
+      <div class="wing wing-right" id="rightWing">
+        <div class="wing-title">Ala Derecha (300)</div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const CATEGORIES = [
+        { id: 'saludanz', label: 'Saludanz', color: '#dc2626' },
+        { id: 'saludpub', label: 'Salud Pública', color: '#2563eb' },
+        { id: 'gob',      label: 'Gob. Alc. y otros Entes', color: '#16a34a' },
+        { id: 'asic',     label: 'Jefes de ASIC', color: '#eab308' },
+        { id: 'hosp',     label: 'Directores de Hospitales', color: '#c084fc' },
+        { id: 'clinicas', label: 'Directores de Clínicas Populares', color: '#f97316' },
+        { id: 'drie',     label: 'DRIE', color: '#6b21a8' },
+        { id: 'ponentes', label: 'Ponentes', color: '#111827' },
+        { id: 'invitados',label: 'Invitados especiales', color: '#ec4899' },
+        { id: 'libre',    label: 'Borrador / Sin asignar', color: '#e2e8f0' }
+      ];
+
+      const ROWS = 30;
+      const COLS = 10;
+      const STORAGE_KEY = 'simulador_asientos_600_1200x2000_v4';
+
+      let activeCategory = 'saludanz';
+      let isDragPaintEnabled = true;
+      let isPointerDown = false;
+      let seatState = {};
+
+      const paletteContainer = document.getElementById('paletteContainer');
+      const leftWingEl = document.getElementById('leftWing');
+      const rightWingEl = document.getElementById('rightWing');
+      const auditoriumWrapper = document.getElementById('auditoriumWrapper');
+      const toggleDragBtn = document.getElementById('toggleDragBtn');
+      const seatingArea = document.getElementById('seatingArea');
+
+      function loadSavedState() {
+        try {
+          const raw = window.localStorage ? window.localStorage.getItem(STORAGE_KEY) : null;
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') seatState = parsed;
+          }
+        } catch (e) {
+          seatState = {};
+        }
+      }
+
+      function saveState() {
+        try {
+          if (window.localStorage) {
+            window.localStorage.setItem(STORAGE_KEY, JSON.stringify(seatState));
+          }
+        } catch (e) {}
+      }
+
+      function renderPalette() {
+        if (!paletteContainer) return;
+        paletteContainer.innerHTML = '';
+        CATEGORIES.forEach(cat => {
+          const chip = document.createElement('div');
+          chip.className = 'color-chip' + (activeCategory === cat.id ? ' selected' : '');
+          chip.dataset.id = cat.id;
+
+          const left = document.createElement('div');
+          left.className = 'color-chip-left';
+
+          const swatch = document.createElement('span');
+          swatch.className = 'swatch';
+          swatch.style.backgroundColor = cat.color;
+
+          const label = document.createElement('span');
+          label.className = 'color-chip-label';
+          label.textContent = cat.label;
+          label.title = cat.label;
+
+          const badge = document.createElement('span');
+          badge.className = 'badge-count';
+          badge.id = 'count-' + cat.id;
+          badge.textContent = '0';
+
+          left.appendChild(swatch);
+          left.appendChild(label);
+          chip.appendChild(left);
+          chip.appendChild(badge);
+
+          chip.addEventListener('click', () => {
+            activeCategory = cat.id;
+            document.querySelectorAll('.color-chip').forEach(el => el.classList.remove('selected'));
+            chip.classList.add('selected');
+          });
+
+          paletteContainer.appendChild(chip);
+        });
+      }
+
+      function buildWing(container, prefix) {
+        if (!container) return;
+        const frag = document.createDocumentFragment();
+
+        for (let r = 1; r <= ROWS; r++) {
+          const rowDiv = document.createElement('div');
+          rowDiv.className = 'seat-row';
+
+          const rowStr = r < 10 ? '0' + r : String(r);
+
+          const labelStart = document.createElement('span');
+          labelStart.className = 'row-label';
+          labelStart.textContent = rowStr;
+          rowDiv.appendChild(labelStart);
+
+          for (let c = 1; c <= COLS; c++) {
+            const colStr = c < 10 ? '0' + c : String(c);
+            const code = prefix + rowStr + '-' + colStr;
+
+            const seat = document.createElement('div');
+            seat.className = 'seat';
+            seat.dataset.code = code;
+            seat.dataset.cat = seatState[code] || 'libre';
+            seat.textContent = code;
+            seat.title = 'Asiento ' + code;
+
+            rowDiv.appendChild(seat);
+          }
+
+          const labelEnd = document.createElement('span');
+          labelEnd.className = 'row-label';
+          labelEnd.textContent = rowStr;
+          rowDiv.appendChild(labelEnd);
+
+          frag.appendChild(rowDiv);
+        }
+
+        container.appendChild(frag);
+      }
+
+      function paintSeat(seatEl) {
+        if (!seatEl || !seatEl.classList.contains('seat')) return;
+        const code = seatEl.dataset.code;
+        if (seatEl.dataset.cat === activeCategory) return;
+
+        seatEl.dataset.cat = activeCategory;
+        if (activeCategory === 'libre') {
+          delete seatState[code];
+        } else {
+          seatState[code] = activeCategory;
+        }
+        updateCounts();
+        saveState();
+      }
+
+      function updateCounts() {
+        const counts = {};
+        CATEGORIES.forEach(c => { counts[c.id] = 0; });
+
+        const allSeats = document.querySelectorAll('.seat');
+        allSeats.forEach(seat => {
+          const cat = seat.dataset.cat || 'libre';
+          counts[cat] = (counts[cat] || 0) + 1;
+        });
+
+        CATEGORIES.forEach(c => {
+          const badge = document.getElementById('count-' + c.id);
+          if (badge) badge.textContent = counts[c.id] || 0;
+        });
+
+        const totalSeats = allSeats.length || 600;
+        const freeCount = counts['libre'] || 0;
+        const assignedCount = totalSeats - freeCount;
+
+        const assignedEl = document.getElementById('totalAssigned');
+        const freeEl = document.getElementById('totalFree');
+        if (assignedEl) assignedEl.textContent = assignedCount;
+        if (freeEl) freeEl.textContent = freeCount;
+      }
+
+      seatingArea.addEventListener('pointerdown', (e) => {
+        const seat = e.target.closest('.seat');
+        if (!seat) return;
+        isPointerDown = true;
+        paintSeat(seat);
+      });
+
+      seatingArea.addEventListener('pointermove', (e) => {
+        if (!isPointerDown || !isDragPaintEnabled) return;
+        const target = document.elementFromPoint(e.clientX, e.clientY);
+        const seat = target ? target.closest('.seat') : null;
+        if (seat) paintSeat(seat);
+      });
+
+      window.addEventListener('pointerup', () => { isPointerDown = false; });
+      window.addEventListener('pointercancel', () => { isPointerDown = false; });
+
+      toggleDragBtn.addEventListener('click', () => {
+        isDragPaintEnabled = !isDragPaintEnabled;
+        if (isDragPaintEnabled) {
+          toggleDragBtn.classList.add('active');
+          toggleDragBtn.textContent = '🖌️ Modo Deslizar: ACTIVADO';
+          auditoriumWrapper.classList.add('paint-lock');
+        } else {
+          toggleDragBtn.classList.remove('active');
+          toggleDragBtn.textContent = '✋ Modo Mover Pantalla';
+          auditoriumWrapper.classList.remove('paint-lock');
+        }
+      });
+
+      document.getElementById('resetBtn').addEventListener('click', () => {
+        if (!confirm('¿Deseas limpiar todos los asientos asignados?')) return;
+        seatState = {};
+        document.querySelectorAll('.seat').forEach(seat => {
+          seat.dataset.cat = 'libre';
+        });
+        updateCounts();
+        saveState();
+      });
+
+      document.getElementById('exportCsvBtn').addEventListener('click', () => {
+        const catMap = {};
+        CATEGORIES.forEach(c => { catMap[c.id] = c.label; });
+
+        let csv = 'Ala,Fila,Asiento,Codigo,Institucion\n';
+        document.querySelectorAll('.seat').forEach(seat => {
+          const code = seat.dataset.code;
+          const ala = code.charAt(0) === 'I' ? 'Izquierda' : 'Derecha';
+          const parts = code.substring(1).split('-');
+          const institucion = catMap[seat.dataset.cat] || 'Sin asignar';
+          csv += ala + ',' + parts[0] + ',' + parts[1] + ',' + code + ',"' + institucion + '"\n';
+        });
+
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'distribucion_asientos_600.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      document.getElementById('printBtn').addEventListener('click', () => {
+        window.print();
+      });
+
+      loadSavedState();
+      renderPalette();
+      buildWing(leftWingEl, 'I');
+      buildWing(rightWingEl, 'D');
+      updateCounts();
+    })();
+  </script>
+</body>
+</html>
